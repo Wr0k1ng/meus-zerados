@@ -1,0 +1,39 @@
+MEUS ZERADOS - app offline
+==========================
+
+Esta pasta é o app completo. Para usar no celular, ele precisa ficar num site
+(grátis). Depois você abre o endereço no celular e instala.
+
+1) COLOCAR NO AR (escolha um)
+
+   Netlify Drop (o mais rápido)
+   - Entre em https://app.netlify.com/drop (faça login ANTES de soltar os
+     arquivos; sem login o site fica protegido por uma senha temporária)
+   - Solte o arquivo .zip ou a pasta já descompactada
+   - Ele mostra um endereço terminado em .netlify.app
+
+   GitHub Pages
+   - Crie um repositório público no GitHub e envie todos os arquivos desta
+     pasta (Add file > Upload files)
+   - Em Settings > Pages, escolha a branch main e a pasta / (root)
+   - O endereço será https://SEU-USUARIO.github.io/NOME-DO-REPOSITORIO/
+
+2) INSTALAR NO CELULAR
+
+   iPhone: abra o endereço no Safari, toque em Compartilhar e depois em
+           "Adicionar à Tela de Início".
+   Android: abra o endereço no Chrome e toque em "Instalar" no aviso do app
+            (ou menu de três pontinhos > Instalar app).
+
+   Abra o app uma vez com internet. Depois disso ele funciona sem internet.
+
+3) SEUS JOGOS
+
+   Ficam salvos no próprio aparelho. Para passar a lista de um aparelho para
+   outro, use "Baixar backup" num e "Importar backup" no outro. Faça um backup
+   de vez em quando: se você limpar os dados do navegador, a lista some.
+
+4) ATUALIZAR
+
+   Se um dia você receber uma versão nova, suba os arquivos de novo no mesmo
+   lugar. O app avisa que há uma versão nova e basta tocar em "Atualizar".

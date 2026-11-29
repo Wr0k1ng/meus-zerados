@@ -1,0 +1,1233 @@
+<!doctype html>
+<html lang="pt-BR" data-pwa>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f1f2f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c0f1f" media="(prefers-color-scheme: dark)">
+<meta name="description" content="Lista de jogos para marcar os que você já zerou. Funciona sem internet.">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Zerados">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<title>Meus Zerados</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: one column, like a console save menu. A trophy counter with one pip per game on top, one add panel, filters, then sections (Jogando agora, Na fila, Zerados). Gold is reserved for finished games. */
+:root {
+  --bg: #f1f2f7;
+  --surface: #ffffff;
+  --surface-2: #e8eaf2;
+  --track: #dde0ec;
+  --hover: #f6f7fb;
+  --fg: #13162a;
+  --muted: #596079;
+  --line: #e0e3ee;
+  --line-strong: #b9bfd2;
+  --accent: #3646d6;
+  --accent-fg: #ffffff;
+  --accent-soft: #e3e6fb;
+  --gold: #f0ae0f;
+  --gold-ink: #2a1d00;
+  --gold-text: #8a5d00;
+  --danger: #c0262d;
+  --font-display: "Chakra Petch", "Space Grotesk", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --radius: 12px;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0c0f1f; --surface: #141932; --surface-2: #1e2542; --track: #222a4b; --hover: #1a2040;
+    --fg: #eceffb; --muted: #98a1c0; --line: #252d4e; --line-strong: #3a4470;
+    --accent: #8ea3ff; --accent-fg: #0b1030; --accent-soft: #1f2750;
+    --gold: #f5bf3b; --gold-ink: #2a1d00; --gold-text: #f5c75a;
+    --danger: #ff8087;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0c0f1f; --surface: #141932; --surface-2: #1e2542; --track: #222a4b; --hover: #1a2040;
+  --fg: #eceffb; --muted: #98a1c0; --line: #252d4e; --line-strong: #3a4470;
+  --accent: #8ea3ff; --accent-fg: #0b1030; --accent-soft: #1f2750;
+  --gold: #f5bf3b; --gold-ink: #2a1d00; --gold-text: #f5c75a;
+  --danger: #ff8087;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  background: var(--bg); color: var(--fg);
+  font-family: var(--font-body); font-size: 15px; line-height: 1.45;
+  padding-block: 28px 72px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+html[data-pwa] body { overscroll-behavior-y: contain; }
+main { max-width: 680px; margin: 0 auto; display: flex; flex-direction: column; gap: 22px; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Header */
+.top { display: flex; flex-direction: column; gap: 12px; }
+h1 { margin: 0; font-family: var(--font-display); font-size: .8rem; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
+.score { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.tally { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; min-width: 0; }
+.tally strong { font-family: var(--font-display); font-size: 4rem; line-height: .95; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.tally span { color: var(--muted); font-size: 1.05rem; }
+.pct { font-family: var(--font-display); font-weight: 600; font-size: 1.5rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.pct.full { background: var(--gold); color: var(--gold-ink); font-size: 1.05rem; font-weight: 700; letter-spacing: .05em; padding: 4px 11px; border-radius: 7px; }
+.pips { display: flex; gap: 3px; height: 12px; }
+.pips i { flex: 1 1 0; min-width: 3px; border-radius: 3px; background: var(--track); }
+.pips i.done { background: var(--gold); }
+.pips i.play { background: var(--accent); }
+.legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; font-size: .8rem; color: var(--muted); }
+.legend > span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: var(--track); }
+.sw.done { background: var(--gold); }
+.sw.play { background: var(--accent); }
+.legend .year { margin-left: auto; color: var(--gold-text); font-weight: 600; }
+
+/* Install hint (offline app only) */
+.install { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; background: var(--accent-soft); border-radius: var(--radius); padding: 10px 10px 10px 14px; font-size: .88rem; }
+.install > span { flex: 1 1 200px; min-width: 0; }
+
+/* Fields and buttons */
+.field { min-width: 0; font-size: 16px; line-height: 1.3; background: var(--bg); border: 1px solid var(--line-strong); border-radius: 9px; padding: 10px 12px; }
+.field::placeholder { color: var(--muted); opacity: .85; }
+textarea.field { width: 100%; resize: vertical; }
+.btn { background: var(--accent); color: var(--accent-fg); border: 0; border-radius: 9px; padding: 10px 18px; font-weight: 600; }
+.btn:disabled { opacity: .45; cursor: default; }
+.btn.small { padding: 9px 16px; }
+.btn-ghost { background: transparent; border: 1px solid var(--line-strong); border-radius: 9px; padding: 9px 14px; font-weight: 500; }
+.btn-ghost:hover { background: var(--surface-2); }
+.btn-ghost.danger { color: var(--danger); border-color: transparent; }
+.linkish { background: none; border: 0; padding: 2px 0; color: var(--muted); font-size: .85rem; text-decoration: underline; text-underline-offset: 3px; text-align: left; }
+.linkish:hover { color: var(--fg); }
+.mini { display: inline-flex; align-items: center; gap: 6px; background: transparent; border: 1px solid var(--line-strong); color: var(--muted); border-radius: 99px; padding: 3px 11px 3px 9px; font-size: .72rem; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; }
+.mini svg { width: 14px; height: 14px; }
+.mini:hover { color: var(--fg); background: var(--surface-2); }
+
+/* Add panel */
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; }
+.add { display: flex; flex-wrap: wrap; gap: 8px; }
+#name { flex: 3 1 220px; }
+#plat { flex: 1 1 130px; }
+.add-row { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.seg { display: inline-flex; background: var(--surface-2); border-radius: 10px; padding: 3px; gap: 2px; max-width: 100%; }
+.seg label { position: relative; display: block; }
+.seg input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.seg span { display: block; padding: 6px 12px; border-radius: 7px; font-size: .88rem; font-weight: 500; color: var(--muted); white-space: nowrap; }
+.seg input:checked + span { background: var(--surface); color: var(--fg); box-shadow: 0 1px 2px rgba(0, 0, 0, .14); }
+.seg input[value="playing"]:checked + span { background: var(--accent-soft); color: var(--accent); }
+.seg input[value="done"]:checked + span { background: var(--gold); color: var(--gold-ink); }
+.seg input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* Toolbar */
+.toolbar { display: flex; flex-direction: column; gap: 10px; }
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.tab { background: transparent; border: 1px solid var(--line-strong); color: var(--muted); border-radius: 99px; padding: 6px 13px; font-size: .88rem; font-weight: 500; }
+.tab .n { margin-left: 6px; opacity: .75; font-variant-numeric: tabular-nums; }
+.tab[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.tools { display: flex; flex-wrap: wrap; gap: 8px; }
+.slim { font-size: 14px; padding: 6px 14px; border-radius: 99px; background: var(--surface); }
+#q { flex: 1 1 150px; }
+@media (max-width: 600px) { .slim { font-size: 16px; } #q { flex-basis: 100%; } .tools select { flex: 1 1 0; } }
+@media (max-width: 480px) { .add-row .btn { flex: 1 1 100%; } }
+
+/* Sections and rows */
+#list { display: flex; flex-direction: column; gap: 22px; }
+.sec { display: flex; flex-direction: column; gap: 8px; }
+.sec-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; }
+h2 { margin: 0; display: flex; align-items: center; gap: 8px; font-family: var(--font-display); font-size: .78rem; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.count-badge { font-size: .74rem; letter-spacing: 0; background: var(--surface-2); color: var(--muted); padding: 1px 8px; border-radius: 99px; font-variant-numeric: tabular-nums; }
+.sec-toggle { display: flex; align-items: center; gap: 8px; background: none; border: 0; padding: 2px 0; font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; }
+.sec-toggle svg { width: 14px; height: 14px; transition: transform .2s; }
+.sec-toggle[aria-expanded="false"] svg { transform: rotate(-90deg); }
+.pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; background: var(--accent-soft); border-radius: var(--radius); padding: 12px 10px 12px 14px; }
+.pick .lead { flex: 1 1 180px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.pick small { font-size: .7rem; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.pick b { font-family: var(--font-display); font-size: 1.2rem; font-weight: 600; overflow-wrap: anywhere; }
+.pick.rolling b { opacity: .55; }
+.pick .btns { display: flex; align-items: center; gap: 6px; }
+ul.rows { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.row { display: flex; align-items: center; gap: 12px; padding: 10px 6px 10px 12px; min-height: 60px; border-top: 1px solid var(--line); }
+.row:first-child { border-top: 0; border-radius: var(--radius) var(--radius) 0 0; }
+.row:last-child { border-radius: 0 0 var(--radius) var(--radius); }
+.row:only-child { border-radius: var(--radius); }
+.row:hover { background: var(--hover); }
+.check { flex: none; width: 34px; height: 34px; display: grid; place-items: center; padding: 0; background: transparent; color: transparent; border: 2px solid var(--line-strong); border-radius: 10px; }
+.check svg { width: 18px; height: 18px; }
+.check:hover:not(:disabled) { border-color: var(--gold); color: var(--gold); }
+.check:disabled { cursor: default; }
+.row.done .check { background: var(--gold); border-color: var(--gold); color: var(--gold-ink); }
+.check.pop { animation: pop .34s ease-out; }
+@keyframes pop { 0% { transform: scale(.78); } 60% { transform: scale(1.14); } 100% { transform: scale(1); } }
+.row.flash { animation: flash 1.8s ease-out; }
+@keyframes flash { from { background: var(--accent-soft); } to { background: transparent; } }
+.info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.title { font-weight: 600; overflow-wrap: anywhere; }
+.meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; font-size: .8rem; color: var(--muted); }
+.chip { font-size: .68rem; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; padding: 1px 7px; border-radius: 5px; background: var(--surface-2); color: var(--muted); }
+.pill { font-size: .68rem; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; padding: 1px 8px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); }
+.stamp { font-size: .72rem; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--gold-text); }
+.stars { display: inline-flex; margin-left: -4px; }
+.star { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; background: none; border: 0; color: var(--line-strong); }
+.star svg { width: 16px; height: 16px; }
+.star.on { color: var(--gold); }
+button.star:hover { color: var(--gold); }
+@media (hover: hover) { .row:not(:hover):not(:focus-within) .stars.unrated { visibility: hidden; } }
+.actions { display: flex; flex: none; }
+.icon-btn { width: 38px; height: 38px; display: grid; place-items: center; padding: 0; background: transparent; border: 0; border-radius: 9px; color: var(--muted); }
+.icon-btn svg { width: 18px; height: 18px; }
+.icon-btn:hover { background: var(--surface-2); color: var(--fg); }
+.icon-btn[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
+@media (hover: hover) { .actions { opacity: .6; } .row:hover .actions, .row:focus-within .actions { opacity: 1; } }
+
+/* Edit row */
+.row.editing { padding: 12px; align-items: stretch; }
+.edit-form { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; }
+#edit-name { flex: 1 1 100%; }
+#edit-plat { flex: 1 1 140px; }
+.date-lab { display: flex; flex-direction: column; gap: 4px; flex: 1 1 150px; font-size: .8rem; color: var(--muted); }
+.edit-actions { flex: 1 1 100%; display: flex; align-items: center; gap: 8px; }
+.spacer { flex: 1; }
+
+/* Empty, footer, floating button, toast */
+.empty { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; color: var(--muted); padding: 34px 18px; border: 1px dashed var(--line-strong); border-radius: var(--radius); }
+.empty b { color: var(--fg); font-family: var(--font-display); font-size: 1.15rem; font-weight: 600; }
+.empty .btn-ghost { margin-top: 6px; }
+.foot { display: flex; flex-direction: column; gap: 10px; }
+.foot-actions { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.note { margin: 0; font-size: .82rem; color: var(--muted); }
+.fab { position: fixed; z-index: 15; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); width: 56px; height: 56px; display: grid; place-items: center; padding: 0; background: var(--accent); color: var(--accent-fg); border: 0; border-radius: 18px; box-shadow: 0 6px 20px rgba(0, 0, 0, .3); }
+.fab svg { width: 24px; height: 24px; }
+.toast-wrap { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: flex; justify-content: center; pointer-events: none; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
+.fab-on .toast-wrap { padding-bottom: calc(86px + env(safe-area-inset-bottom, 0px)); }
+.toast { pointer-events: auto; display: flex; align-items: center; gap: 14px; max-width: 460px; background: var(--fg); color: var(--bg); border-radius: 10px; padding: 10px 14px; font-size: .9rem; box-shadow: 0 6px 24px rgba(0, 0, 0, .28); }
+.toast-act { background: none; border: 0; padding: 4px 2px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; color: inherit; }
+
+@media (max-width: 480px) { .tally strong { font-size: 3.4rem; } }
+@media (prefers-reduced-motion: reduce) { .check.pop, .row.flash { animation: none; } .sec-toggle svg { transition: none; } }
+</style>
+<style>
+html { background: var(--bg); }
+:root { padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+body { margin: 0; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <header class="top">
+    <h1>Meus zerados</h1>
+    <div class="score">
+      <div class="tally"><strong id="done-n">0</strong><span id="total-t">de 0 jogos</span></div>
+      <div class="pct" id="pct" hidden></div>
+    </div>
+    <div class="pips" id="pips" role="progressbar" aria-label="Progresso dos zerados" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
+    <div class="legend">
+      <span><i class="sw done"></i>Zerado</span>
+      <span><i class="sw play"></i>Jogando</span>
+      <span><i class="sw"></i>Na fila</span>
+      <span class="year" id="year" hidden></span>
+    </div>
+  </header>
+
+  <div class="install" id="install" hidden>
+    <span id="install-text"></span>
+    <button class="btn small" type="button" id="install-go" hidden>Instalar</button>
+    <button class="icon-btn" type="button" id="install-x" aria-label="Fechar aviso"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+  </div>
+
+  <section class="panel" id="add-panel" aria-label="Adicionar jogo">
+    <form class="add" id="add-form" autocomplete="off">
+      <input class="field" id="name" type="text" placeholder="Nome do jogo (ex.: Devil May Cry 5)" maxlength="120" required spellcheck="false" autocapitalize="words" aria-label="Nome do jogo">
+      <input class="field" id="plat" type="text" placeholder="Plataforma" maxlength="30" list="plats" spellcheck="false" aria-label="Plataforma (opcional)">
+      <div class="add-row">
+        <div class="seg" role="radiogroup" aria-label="Adicionar como">
+          <label><input type="radio" name="status" id="st-queue" value="queue" checked><span>Na fila</span></label>
+          <label><input type="radio" name="status" id="st-playing" value="playing"><span>Jogando</span></label>
+          <label><input type="radio" name="status" id="st-done" value="done"><span>Já zerei</span></label>
+        </div>
+        <button class="btn" type="submit" id="add-go">Adicionar</button>
+      </div>
+    </form>
+  </section>
+  <datalist id="plats"></datalist>
+
+  <div class="toolbar" id="toolbar" hidden>
+    <div class="tabs" id="tabs" role="group" aria-label="Filtrar por status">
+      <button class="tab" type="button" data-f="all" aria-pressed="true">Todos <span class="n" id="n-all">0</span></button>
+      <button class="tab" type="button" data-f="todo" aria-pressed="false">Faltam <span class="n" id="n-todo">0</span></button>
+      <button class="tab" type="button" data-f="done" aria-pressed="false">Zerados <span class="n" id="n-done">0</span></button>
+    </div>
+    <div class="tools">
+      <input class="field slim" id="q" type="search" placeholder="Buscar" aria-label="Buscar jogo" spellcheck="false">
+      <select class="field slim" id="fplat" aria-label="Filtrar por plataforma" hidden></select>
+      <select class="field slim" id="sort" aria-label="Ordenar">
+        <option value="recent">Mais recentes</option>
+        <option value="old">Mais antigos</option>
+        <option value="az">A a Z</option>
+        <option value="rating">Melhor nota</option>
+      </select>
+    </div>
+  </div>
+
+  <div id="list"></div>
+
+  <footer class="foot">
+    <div class="foot-actions">
+      <button class="linkish" type="button" id="copy" hidden>Copiar lista como texto</button>
+      <button class="linkish" type="button" id="export" hidden>Baixar backup</button>
+      <button class="linkish" type="button" id="import">Importar backup</button>
+    </div>
+    <input type="file" id="import-file" accept=".json,application/json" hidden>
+    <textarea class="field" id="copy-box" rows="7" readonly hidden aria-label="Lista em texto"></textarea>
+    <p class="note" id="note" hidden></p>
+  </footer>
+</main>
+
+<button class="fab" type="button" id="fab" aria-label="Adicionar jogo" title="Adicionar jogo" hidden><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+<div class="toast-wrap" aria-live="polite"><div class="toast" id="toast" hidden></div></div>
+
+<script>
+(() => {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const IS_PWA = document.documentElement.hasAttribute("data-pwa");
+
+  const DEFAULT_PLATS = ["PC", "PS5", "PS4", "PS3", "PS2", "PS1", "PSP", "Switch", "Xbox Series", "Xbox One", "Xbox 360", "Mobile", "3DS", "Wii", "Steam Deck"];
+  const LS_DATA = "zerados-v1", LS_UI = "zerados-ui-v1", LS_INSTALL = "zerados-install-x";
+  const PATH = {
+    check: "M3 8.5l3.2 3.2L13 4.8",
+    pencil: "M11.2 2.8a1.4 1.4 0 0 1 2 2L5.4 12.6 2.5 13.5l.9-2.9z",
+    play: "M5 3.4v9.2l7.4-4.6z",
+    star: "M8 1.8l1.9 4 4.3.5-3.2 3 .9 4.3L8 11.4l-3.9 2.2.9-4.3-3.2-3 4.3-.5z",
+    chev: "M4 6l4 4 4-4",
+    x: "M4 4l8 8M12 4l-8 8",
+    dice: "M4 2.5h8A1.5 1.5 0 0 1 13.5 4v8a1.5 1.5 0 0 1-1.5 1.5H4A1.5 1.5 0 0 1 2.5 12V4A1.5 1.5 0 0 1 4 2.5zM5.6 5.6h.01M10.4 5.6h.01M8 8h.01M5.6 10.4h.01M10.4 10.4h.01"
+  };
+
+  let games = [];
+  let ui = { filter: "all", sort: "recent", plat: "", doneOpen: true };
+  let query = "";
+  let canWrite = true, backend = null, localMode = false, loaded = false;
+  let editing = null, popId = null, flashId = null, lastRemoved = null, toastTimer = null;
+  let pick = null, rollTimer = null, addVisible = true, dlNS = null, installEvt = null;
+  const inflight = [];
+  const chains = {};
+
+  /* ---------- small helpers ---------- */
+  const reduceMotion = () => !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const buzz = (ms) => { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} };
+  function el(tag, cls, text) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function button(cls, label, onClick) {
+    const b = el("button", cls, label);
+    b.type = "button";
+    if (onClick) b.addEventListener("click", onClick);
+    return b;
+  }
+  function icon(d, filled) {
+    const NS = "http://www.w3.org/2000/svg";
+    const s = document.createElementNS(NS, "svg");
+    s.setAttribute("viewBox", "0 0 16 16");
+    s.setAttribute("aria-hidden", "true");
+    s.setAttribute("focusable", "false");
+    const p = document.createElementNS(NS, "path");
+    p.setAttribute("d", d);
+    p.setAttribute("stroke", "currentColor");
+    p.setAttribute("stroke-linejoin", "round");
+    p.setAttribute("stroke-linecap", "round");
+    p.setAttribute("stroke-width", filled ? "1" : "1.8");
+    p.setAttribute("fill", filled ? "currentColor" : "none");
+    s.appendChild(p);
+    return s;
+  }
+  function fold(s) {
+    s = String(s == null ? "" : s).toLowerCase();
+    try { s = s.normalize("NFD").replace(/[̀-ͯ]/g, ""); } catch (e) {}
+    return s;
+  }
+  const key = (s) => fold(s).replace(/[^a-z0-9]+/g, " ").trim();
+  const cleanName = (s) => String(s || "").replace(/\s+/g, " ").trim().slice(0, 120);
+  const newId = () => "l" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const sigOf = (arr) => JSON.stringify(arr.slice().sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)));
+
+  let dtf = null;
+  try { dtf = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" }); } catch (e) {}
+  function fmt(ts) {
+    if (!ts) return "";
+    const d = new Date(ts);
+    if (isNaN(d.getTime())) return "";
+    return dtf ? dtf.format(d) : d.toLocaleDateString();
+  }
+  const pad = (n) => (n < 10 ? "0" : "") + n;
+  function ymd(ts) { const d = new Date(ts); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+  function fromYmd(s) {
+    const p = String(s).split("-");
+    if (p.length !== 3) return null;
+    const t = new Date(+p[0], +p[1] - 1, +p[2], 12, 0, 0).getTime();
+    return isNaN(t) ? null : t;
+  }
+  let collator = null;
+  try { collator = new Intl.Collator("pt-BR", { sensitivity: "base", numeric: true }); } catch (e) {}
+  const az = (a, b) => (collator ? collator.compare(a.name, b.name) : a.name.localeCompare(b.name));
+
+  function normalize(id, x) {
+    x = x || {};
+    const done = x.done === true;
+    const r = Math.round(Number(x.rating));
+    return {
+      id: id,
+      name: String(x.name == null ? "" : x.name).slice(0, 120),
+      platform: String(x.platform == null ? "" : x.platform).slice(0, 30),
+      done: done,
+      playing: !done && x.playing === true,
+      createdAt: Number(x.createdAt) || 0,
+      doneAt: Number(x.doneAt) || null,
+      rating: r >= 1 && r <= 5 ? r : 0
+    };
+  }
+  const docOf = (g) => ({ name: g.name, platform: g.platform, done: g.done, playing: g.playing, createdAt: g.createdAt, doneAt: g.doneAt || null, rating: g.rating || null });
+  function toDoc(patch) {
+    const o = {};
+    Object.keys(patch).forEach((k) => { o[k] = k === "rating" ? (patch[k] || null) : patch[k]; });
+    return o;
+  }
+
+  /* ---------- per-viewer preferences and local storage ---------- */
+  function loadUi() {
+    try {
+      const u = JSON.parse(localStorage.getItem(LS_UI));
+      if (u && typeof u === "object") {
+        if (["all", "todo", "done"].indexOf(u.filter) > -1) ui.filter = u.filter;
+        if (["recent", "old", "az", "rating"].indexOf(u.sort) > -1) ui.sort = u.sort;
+        if (typeof u.plat === "string") ui.plat = u.plat;
+        if (typeof u.doneOpen === "boolean") ui.doneOpen = u.doneOpen;
+      }
+    } catch (e) {}
+  }
+  function saveUi() { try { localStorage.setItem(LS_UI, JSON.stringify(ui)); } catch (e) {} }
+  function lsLoad() { try { const a = JSON.parse(localStorage.getItem(LS_DATA)); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+  function lsSave() { try { localStorage.setItem(LS_DATA, JSON.stringify(games)); } catch (e) {} }
+  function lsWorks() { try { localStorage.setItem("zerados-probe", "1"); localStorage.removeItem("zerados-probe"); return true; } catch (e) { return false; } }
+
+  /* ---------- platforms and duplicates ---------- */
+  function knownPlats() {
+    const map = {}, order = [];
+    games.forEach((g) => {
+      if (!g.platform) return;
+      const k = g.platform.toLowerCase();
+      if (!map[k]) { map[k] = { name: g.platform, n: 0 }; order.push(k); }
+      map[k].n++;
+    });
+    order.sort((a, b) => map[b].n - map[a].n);
+    const out = order.map((k) => map[k].name), seen = {};
+    out.forEach((n) => { seen[n.toLowerCase()] = 1; });
+    DEFAULT_PLATS.forEach((n) => { if (!seen[n.toLowerCase()]) out.push(n); });
+    return out;
+  }
+  function canonPlat(p) {
+    p = String(p || "").replace(/\s+/g, " ").trim().slice(0, 30);
+    if (!p) return "";
+    const lp = p.toLowerCase(), list = knownPlats();
+    for (let i = 0; i < list.length; i++) if (list[i].toLowerCase() === lp) return list[i];
+    return p;
+  }
+  function findDup(name, plat, list) {
+    const k = key(name), p = key(plat);
+    if (!k) return null;
+    for (let i = 0; i < list.length; i++) {
+      if (key(list[i].name) === k) {
+        const gp = key(list[i].platform);
+        if (!p || !gp || p === gp) return list[i];
+      }
+    }
+    return null;
+  }
+
+  /* ---------- writes (optimistic, one at a time per game) ---------- */
+  function enqueue(id, fn) {
+    const p = (chains[id] || Promise.resolve()).catch(() => {}).then(fn);
+    chains[id] = p;
+    return p;
+  }
+  function patchGame(g, patch) {
+    const prev = {};
+    Object.keys(patch).forEach((k) => { prev[k] = g[k]; });
+    Object.assign(g, patch);
+    render();
+    if (localMode) { lsSave(); return Promise.resolve(); }
+    return enqueue(g.id, () => backend.collection("games").doc(g.id).update(toDoc(patch))).catch((e) => {
+      Object.assign(g, prev);
+      render();
+      throw e;
+    });
+  }
+  function createGames(list) {
+    if (localMode) {
+      list.forEach((g) => { games.push(normalize(newId(), g)); });
+      lsSave();
+      render();
+      return Promise.resolve();
+    }
+    list.forEach((g) => inflight.push(g));
+    let failed = 0, chain = Promise.resolve();
+    list.forEach((g) => {
+      chain = chain
+        .then(() => backend.collection("games").add(g))
+        .catch(() => { failed++; })
+        .then(() => { const i = inflight.indexOf(g); if (i > -1) inflight.splice(i, 1); });
+    });
+    return chain.then(() => { if (failed) toast(failed === 1 ? "Não consegui salvar 1 jogo. Tente de novo." : "Não consegui salvar " + failed + " jogos. Tente de novo."); });
+  }
+  const onErr = () => toast("Não consegui salvar agora. Tente de novo em instantes.");
+  const ready = () => { if (!localMode && !backend) { toast("Aguarde a lista carregar."); return false; } return canWrite; };
+
+  function toggleDone(g) {
+    if (!ready()) return;
+    if (g.done) patchGame(g, { done: false, doneAt: null }).catch(onErr);
+    else { popId = g.id; buzz(18); patchGame(g, { done: true, playing: false, doneAt: Date.now() }).catch(onErr); }
+  }
+  function togglePlaying(g) { if (ready()) patchGame(g, { playing: !g.playing }).catch(onErr); }
+  function setRating(g, n) { if (ready()) patchGame(g, { rating: g.rating === n ? 0 : n }).catch(onErr); }
+
+  function removeGame(g) {
+    if (!ready()) return;
+    lastRemoved = { id: g.id, data: docOf(g) };
+    editing = null;
+    games = games.filter((x) => x.id !== g.id);
+    if (localMode) lsSave();
+    else enqueue(g.id, () => backend.collection("games").doc(g.id).delete()).catch(onErr);
+    render();
+    toast("“" + g.name + "” removido.", "Desfazer", undoRemove);
+  }
+  function undoRemove() {
+    const r = lastRemoved;
+    if (!r) return;
+    lastRemoved = null;
+    if (localMode) { games.push(normalize(r.id, r.data)); lsSave(); render(); }
+    else enqueue(r.id, () => backend.collection("games").doc(r.id).set(r.data)).catch(onErr);
+    hideToast();
+  }
+
+  /* ---------- toast and note ---------- */
+  function toast(msg, actLabel, act) {
+    if (!act) lastRemoved = null;
+    const t = $("toast");
+    t.textContent = "";
+    t.appendChild(el("span", null, msg));
+    if (actLabel) t.appendChild(button("toast-act", actLabel, act));
+    t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(hideToast, actLabel ? 8000 : 4200);
+  }
+  function hideToast() { $("toast").hidden = true; lastRemoved = null; }
+  function setNote(text) { const n = $("note"); n.textContent = text || ""; n.hidden = !text; }
+
+  /* ---------- derived data ---------- */
+  function visible() {
+    const q = fold(query).trim(), pl = ui.plat.toLowerCase();
+    return games.filter((g) => {
+      if (ui.filter === "todo" && g.done) return false;
+      if (ui.filter === "done" && !g.done) return false;
+      if (pl && g.platform.toLowerCase() !== pl) return false;
+      if (q && fold(g.name + " " + g.platform).indexOf(q) === -1) return false;
+      return true;
+    });
+  }
+  const tsOf = (g) => (g.done ? (g.doneAt || g.createdAt || 0) : (g.createdAt || 0));
+  const SORTS = {
+    recent: (a, b) => tsOf(b) - tsOf(a) || az(a, b),
+    old: (a, b) => tsOf(a) - tsOf(b) || az(a, b),
+    az: az,
+    rating: (a, b) => (b.rating - a.rating) || az(a, b)
+  };
+
+  /* ---------- render ---------- */
+  function render() {
+    renderHeader();
+    renderToolbar();
+    renderPlatList();
+    renderList();
+    $("add-panel").hidden = !canWrite;
+    $("copy").hidden = games.length === 0;
+    $("export").hidden = games.length === 0;
+    $("import").hidden = !canWrite;
+    updateFab();
+  }
+
+  function renderHeader() {
+    const total = games.length, y = new Date().getFullYear();
+    let d = 0, p = 0, yr = 0;
+    games.forEach((g) => {
+      if (g.done) { d++; if (g.doneAt && new Date(g.doneAt).getFullYear() === y) yr++; }
+      else if (g.playing) p++;
+    });
+    const q = total - d - p;
+    $("done-n").textContent = d;
+    $("total-t").textContent = "de " + total + (total === 1 ? " jogo" : " jogos");
+    const pctN = total ? Math.floor((d / total) * 100) : 0;
+    const pct = $("pct");
+    pct.hidden = !total;
+    pct.className = "pct" + (total && d === total ? " full" : "");
+    pct.textContent = total ? (d === total ? "100%" : pctN + "%") : "";
+
+    const bar = $("pips");
+    bar.setAttribute("aria-valuenow", String(pctN));
+    bar.setAttribute("aria-valuetext", d + " de " + total + " zerados");
+    bar.textContent = "";
+    const pip = (cls, n) => {
+      const i = document.createElement("i");
+      if (cls) i.className = cls;
+      if (n != null) i.style.flex = n + " 1 0";
+      return i;
+    };
+    if (!total) bar.appendChild(pip(""));
+    else if (total <= 60) {
+      for (let a = 0; a < d; a++) bar.appendChild(pip("done"));
+      for (let b = 0; b < p; b++) bar.appendChild(pip("play"));
+      for (let c = 0; c < q; c++) bar.appendChild(pip(""));
+    } else {
+      if (d) bar.appendChild(pip("done", d));
+      if (p) bar.appendChild(pip("play", p));
+      if (q) bar.appendChild(pip("", q));
+    }
+    const ye = $("year");
+    ye.hidden = !yr;
+    ye.textContent = yr ? yr + (yr === 1 ? " zerado em " : " zerados em ") + y : "";
+  }
+
+  function renderToolbar() {
+    const total = games.length;
+    const d = games.filter((g) => g.done).length;
+    $("toolbar").hidden = total === 0;
+    $("n-all").textContent = total;
+    $("n-todo").textContent = total - d;
+    $("n-done").textContent = d;
+    document.querySelectorAll(".tab").forEach((t) => {
+      t.setAttribute("aria-pressed", t.getAttribute("data-f") === ui.filter ? "true" : "false");
+    });
+
+    const map = {}, order = [];
+    games.forEach((g) => {
+      if (!g.platform) return;
+      const k = g.platform.toLowerCase();
+      if (!map[k]) { map[k] = { name: g.platform, n: 0 }; order.push(k); }
+      map[k].n++;
+    });
+    order.sort((a, b) => map[b].n - map[a].n || (map[a].name < map[b].name ? -1 : 1));
+    if (loaded && ui.plat && (order.length < 2 || !map[ui.plat.toLowerCase()])) { ui.plat = ""; saveUi(); }
+    const sig = order.map((k) => map[k].name).join("|");
+    const sel = $("fplat");
+    if (sel.getAttribute("data-sig") !== sig) {
+      sel.textContent = "";
+      const all = document.createElement("option");
+      all.value = ""; all.textContent = "Plataformas";
+      sel.appendChild(all);
+      order.forEach((k) => { const o = document.createElement("option"); o.value = map[k].name; o.textContent = map[k].name; sel.appendChild(o); });
+      sel.setAttribute("data-sig", sig);
+    }
+    sel.hidden = order.length < 2;
+    const cur = ui.plat && map[ui.plat.toLowerCase()] ? map[ui.plat.toLowerCase()].name : "";
+    sel.value = cur;
+    $("sort").value = ui.sort;
+  }
+
+  function renderPlatList() {
+    const list = knownPlats(), sig = list.join("|"), dl = $("plats");
+    if (dl.getAttribute("data-sig") === sig) return;
+    dl.textContent = "";
+    list.forEach((p) => { const o = document.createElement("option"); o.value = p; dl.appendChild(o); });
+    dl.setAttribute("data-sig", sig);
+  }
+
+  function focusKey(k) {
+    const nodes = $("list").querySelectorAll("[data-k]");
+    for (let i = 0; i < nodes.length; i++) {
+      if (nodes[i].getAttribute("data-k") === k) { nodes[i].focus({ preventScroll: true }); return nodes[i]; }
+    }
+    return null;
+  }
+
+  function renderList() {
+    const host = $("list");
+    const act = document.activeElement;
+    let fk = null, ss = null, se = null;
+    if (act && act !== document.body && host.contains(act)) {
+      fk = act.getAttribute("data-k");
+      try { ss = act.selectionStart; se = act.selectionEnd; } catch (e) {}
+    }
+    host.textContent = "";
+    buildList(host);
+    flashId = null;
+    popId = null;
+    if (fk) {
+      const n = focusKey(fk);
+      if (n && ss != null) { try { n.setSelectionRange(ss, se); } catch (e) {} }
+    }
+  }
+
+  function emptyState(title, text, extra) {
+    const box = el("div", "empty");
+    box.appendChild(el("b", null, title));
+    if (text) box.appendChild(el("span", null, text));
+    if (extra) box.appendChild(extra);
+    return box;
+  }
+
+  function buildList(host) {
+    if (editing && !games.some((g) => g.id === editing.id)) editing = null;
+    const total = games.length;
+    if (!loaded) { host.appendChild(emptyState("Carregando sua lista...")); return; }
+    if (!total) {
+      host.appendChild(emptyState("Sua lista está vazia", canWrite
+        ? "Digite o nome de um jogo acima e toque em Adicionar. Se já terminou algum, escolha Já zerei antes de adicionar."
+        : "Ainda não há jogos por aqui."));
+      return;
+    }
+    const shown = visible();
+    if (!shown.length) {
+      const extra = query.trim() || ui.plat || ui.filter !== "all";
+      const doneN = games.filter((g) => g.done).length;
+      if (!query.trim() && !ui.plat && ui.filter === "todo" && doneN === total) host.appendChild(emptyState("Tudo zerado!", "Não sobrou nenhum jogo na fila."));
+      else if (!query.trim() && !ui.plat && ui.filter === "done") host.appendChild(emptyState("Nenhum zerado ainda", "Quando terminar um jogo, toque no quadradinho dele para marcar."));
+      else host.appendChild(emptyState("Nada por aqui", "Nenhum jogo bate com os filtros.", extra ? button("btn-ghost", "Limpar filtros", clearFilters) : null));
+      return;
+    }
+    const groups = [
+      { id: "playing", title: "Jogando agora", items: shown.filter((g) => !g.done && g.playing) },
+      { id: "queue", title: "Na fila", items: shown.filter((g) => !g.done && !g.playing) },
+      { id: "done", title: "Zerados", items: shown.filter((g) => g.done) }
+    ];
+    if (pick && !groups[1].items.some((g) => g.id === pick.id)) pick = null;
+    const cmp = SORTS[ui.sort] || SORTS.recent;
+    groups.forEach((gr) => {
+      if (!gr.items.length) return;
+      gr.items.sort(cmp);
+      const collapsed = gr.id === "done" && ui.filter !== "done" && !ui.doneOpen;
+      const sec = el("section", "sec");
+      sec.appendChild(sectionHead(gr, collapsed));
+      if (gr.id === "queue" && pick) sec.appendChild(pickBanner());
+      if (!collapsed) {
+        const ul = el("ul", "rows");
+        gr.items.forEach((g) => ul.appendChild(rowFor(g)));
+        sec.appendChild(ul);
+      }
+      host.appendChild(sec);
+    });
+  }
+
+  function sectionHead(gr, collapsed) {
+    const wrap = el("div", "sec-head");
+    const h = el("h2");
+    if (gr.id === "done" && ui.filter !== "done") {
+      const b = button("sec-toggle", null, () => { ui.doneOpen = !ui.doneOpen; saveUi(); render(); });
+      b.setAttribute("aria-expanded", collapsed ? "false" : "true");
+      b.setAttribute("data-k", "sec-done");
+      b.appendChild(el("span", null, gr.title));
+      b.appendChild(el("span", "count-badge", String(gr.items.length)));
+      b.appendChild(icon(PATH.chev));
+      h.appendChild(b);
+    } else {
+      h.appendChild(el("span", null, gr.title));
+      h.appendChild(el("span", "count-badge", String(gr.items.length)));
+    }
+    wrap.appendChild(h);
+    if (gr.id === "queue" && canWrite) {
+      const r = button("mini", null, rollPick);
+      r.setAttribute("data-k", "sec-roll");
+      r.title = "Sortear um jogo da fila";
+      r.appendChild(icon(PATH.dice));
+      r.appendChild(el("span", null, "Sortear"));
+      wrap.appendChild(r);
+    }
+    return wrap;
+  }
+
+  /* ---------- random pick from the queue ---------- */
+  function rollPick() {
+    const pool = visible().filter((g) => !g.done && !g.playing);
+    if (!pool.length) { toast("Não há jogos na fila para sortear."); return; }
+    const others = pool.length > 1 && pick ? pool.filter((g) => g.id !== pick.id) : pool;
+    const final = others[Math.floor(Math.random() * others.length)];
+    clearInterval(rollTimer);
+    if (reduceMotion() || pool.length === 1) { pick = { id: final.id, rolling: false }; settlePick(); return; }
+    let n = 0;
+    rollTimer = setInterval(() => {
+      n++;
+      if (n >= 7) { clearInterval(rollTimer); pick = { id: final.id, rolling: false }; settlePick(); return; }
+      pick = { id: pool[Math.floor(Math.random() * pool.length)].id, rolling: true };
+      render();
+    }, 90);
+  }
+  function settlePick() {
+    flashId = pick.id;
+    render();
+    const b = document.querySelector(".pick");
+    if (b) b.scrollIntoView({ block: "center", behavior: reduceMotion() ? "auto" : "smooth" });
+    focusKey("pick-go");
+  }
+  function pickBanner() {
+    const g = games.find((x) => x.id === pick.id);
+    const box = el("div", "pick" + (pick.rolling ? " rolling" : ""));
+    const lead = el("div", "lead");
+    lead.appendChild(el("small", null, pick.rolling ? "Sorteando..." : "Que tal jogar agora?"));
+    lead.appendChild(el("b", null, g.name));
+    box.appendChild(lead);
+    if (!pick.rolling) {
+      const btns = el("div", "btns");
+      const go = button("btn small", "Jogar agora", () => { pick = null; togglePlaying(g); });
+      go.setAttribute("data-k", "pick-go");
+      btns.appendChild(go);
+      const again = button("btn-ghost", "Sortear de novo", rollPick);
+      again.setAttribute("data-k", "pick-again");
+      btns.appendChild(again);
+      const close = button("icon-btn", null, () => { pick = null; render(); });
+      close.setAttribute("aria-label", "Fechar sorteio");
+      close.appendChild(icon(PATH.x));
+      btns.appendChild(close);
+      box.appendChild(btns);
+    }
+    return box;
+  }
+
+  function stars(g) {
+    const wrap = el("span", "stars" + (g.rating ? "" : " unrated"));
+    if (!canWrite) {
+      if (!g.rating) return wrap;
+      wrap.setAttribute("role", "img");
+      wrap.setAttribute("aria-label", "Nota " + g.rating + " de 5");
+      for (let i = 1; i <= 5; i++) {
+        const s = el("span", "star" + (i <= g.rating ? " on" : ""));
+        s.appendChild(icon(PATH.star, i <= g.rating));
+        wrap.appendChild(s);
+      }
+      return wrap;
+    }
+    wrap.setAttribute("role", "group");
+    wrap.setAttribute("aria-label", "Nota de " + g.name);
+    for (let i = 1; i <= 5; i++) {
+      const b = button("star" + (i <= g.rating ? " on" : ""), null, () => setRating(g, i));
+      b.setAttribute("data-k", g.id + ":star" + i);
+      b.setAttribute("aria-label", i + (i === 1 ? " estrela" : " estrelas"));
+      b.setAttribute("aria-pressed", g.rating === i ? "true" : "false");
+      b.appendChild(icon(PATH.star, i <= g.rating));
+      wrap.appendChild(b);
+    }
+    return wrap;
+  }
+
+  function rowFor(g) {
+    if (editing && editing.id === g.id) return editRow(g);
+    const li = el("li", "row" + (g.done ? " done" : "") + (g.id === flashId ? " flash" : ""));
+    li.setAttribute("data-id", g.id);
+
+    const chk = button("check" + (g.id === popId && g.done ? " pop" : ""), null, () => toggleDone(g));
+    chk.setAttribute("data-k", g.id + ":check");
+    chk.setAttribute("aria-pressed", g.done ? "true" : "false");
+    chk.setAttribute("aria-label", (g.done ? "Desmarcar zerado: " : "Marcar como zerado: ") + g.name);
+    chk.title = g.done ? "Desmarcar zerado" : "Marcar como zerado";
+    chk.disabled = !canWrite;
+    chk.appendChild(icon(PATH.check));
+    li.appendChild(chk);
+
+    const info = el("div", "info");
+    info.appendChild(el("div", "title", g.name));
+    const meta = el("div", "meta");
+    if (g.platform) meta.appendChild(el("span", "chip", g.platform));
+    if (g.done) {
+      meta.appendChild(el("span", "stamp", "Zerado"));
+      if (g.doneAt) meta.appendChild(el("span", null, fmt(g.doneAt)));
+      meta.appendChild(stars(g));
+    } else if (g.playing) {
+      meta.appendChild(el("span", "pill", "Jogando"));
+    } else if (g.createdAt) {
+      meta.appendChild(el("span", null, "Adicionado em " + fmt(g.createdAt)));
+    }
+    info.appendChild(meta);
+    li.appendChild(info);
+
+    if (canWrite) {
+      const acts = el("div", "actions");
+      if (!g.done) {
+        const pb = button("icon-btn", null, () => togglePlaying(g));
+        pb.setAttribute("data-k", g.id + ":play");
+        pb.setAttribute("aria-pressed", g.playing ? "true" : "false");
+        pb.setAttribute("aria-label", (g.playing ? "Tirar de jogando agora: " : "Marcar como jogando agora: ") + g.name);
+        pb.title = g.playing ? "Tirar de jogando agora" : "Marcar como jogando agora";
+        pb.appendChild(icon(PATH.play, true));
+        acts.appendChild(pb);
+      }
+      const eb = button("icon-btn", null, () => startEdit(g));
+      eb.setAttribute("data-k", g.id + ":edit");
+      eb.setAttribute("aria-label", "Editar " + g.name);
+      eb.title = "Editar";
+      eb.appendChild(icon(PATH.pencil));
+      acts.appendChild(eb);
+      li.appendChild(acts);
+    }
+    return li;
+  }
+
+  /* ---------- editing ---------- */
+  function startEdit(g) {
+    editing = { id: g.id, name: g.name, plat: g.platform, date: g.doneAt ? ymd(g.doneAt) : "" };
+    render();
+    const n = $("edit-name");
+    if (n) { n.focus(); n.select(); }
+  }
+  function stopEdit(id) {
+    editing = null;
+    render();
+    if (id) focusKey(id + ":edit");
+  }
+  function saveEdit(g) {
+    if (!ready()) return;
+    const name = cleanName(editing.name);
+    if (!name) { toast("Escreva o nome do jogo."); return; }
+    const patch = { name: name, platform: canonPlat(editing.plat) };
+    if (g.done) patch.doneAt = editing.date ? fromYmd(editing.date) : null;
+    editing = null;
+    patchGame(g, patch).catch(onErr);
+    focusKey(g.id + ":edit");
+  }
+  function editRow(g) {
+    const li = el("li", "row editing");
+    li.setAttribute("data-id", g.id);
+    const f = el("form", "edit-form");
+    f.autocomplete = "off";
+
+    const name = el("input", "field");
+    name.id = "edit-name"; name.type = "text"; name.maxLength = 120; name.required = true;
+    name.value = editing.name; name.spellcheck = false;
+    name.setAttribute("aria-label", "Nome do jogo");
+    name.setAttribute("data-k", "edit-name");
+    name.addEventListener("input", () => { editing.name = name.value; });
+    f.appendChild(name);
+
+    const plat = el("input", "field");
+    plat.id = "edit-plat"; plat.type = "text"; plat.maxLength = 30; plat.value = editing.plat; plat.spellcheck = false;
+    plat.setAttribute("list", "plats");
+    plat.setAttribute("placeholder", "Plataforma");
+    plat.setAttribute("aria-label", "Plataforma");
+    plat.setAttribute("data-k", "edit-plat");
+    plat.addEventListener("input", () => { editing.plat = plat.value; });
+    f.appendChild(plat);
+
+    if (g.done) {
+      const lab = el("label", "date-lab");
+      lab.appendChild(el("span", null, "Zerado em (deixe em branco se não lembra)"));
+      const dt = el("input", "field");
+      dt.id = "edit-date"; dt.type = "date"; dt.value = editing.date; dt.max = ymd(Date.now());
+      dt.setAttribute("data-k", "edit-date");
+      dt.addEventListener("input", () => { editing.date = dt.value; });
+      lab.appendChild(dt);
+      f.appendChild(lab);
+    }
+
+    const row = el("div", "edit-actions");
+    const rm = button("btn-ghost danger", "Remover", () => removeGame(g));
+    rm.setAttribute("data-k", "edit-rm");
+    row.appendChild(rm);
+    row.appendChild(el("span", "spacer"));
+    const cancel = button("btn-ghost", "Cancelar", () => stopEdit(g.id));
+    cancel.setAttribute("data-k", "edit-cancel");
+    row.appendChild(cancel);
+    const save = el("button", "btn small", "Salvar");
+    save.type = "submit";
+    save.setAttribute("data-k", "edit-save");
+    row.appendChild(save);
+    f.appendChild(row);
+
+    f.addEventListener("submit", (ev) => { ev.preventDefault(); saveEdit(g); });
+    f.addEventListener("keydown", (ev) => { if (ev.key === "Escape") stopEdit(g.id); });
+    li.appendChild(f);
+    return li;
+  }
+
+  /* ---------- adding ---------- */
+  const currentStatus = () => { const r = document.querySelector('input[name="status"]:checked'); return r ? r.value : "queue"; };
+  const buildGame = (name, plat, status, createdAt) => ({ name: name, platform: plat, done: status === "done", playing: status === "playing", createdAt: createdAt, doneAt: null, rating: null });
+  function hiddenByFilter(status) {
+    return (status === "done" && ui.filter === "todo") || (status !== "done" && ui.filter === "done");
+  }
+  function revealGame(id) {
+    ui.filter = "all"; ui.plat = ""; ui.doneOpen = true; query = "";
+    $("q").value = "";
+    saveUi();
+    flashId = id;
+    render();
+    const rows = $("list").querySelectorAll(".row");
+    for (let i = 0; i < rows.length; i++) {
+      if (rows[i].getAttribute("data-id") === id) { rows[i].scrollIntoView({ block: "center", behavior: reduceMotion() ? "auto" : "smooth" }); break; }
+    }
+  }
+  function clearFilters() {
+    ui.filter = "all"; ui.plat = ""; query = "";
+    $("q").value = "";
+    saveUi();
+    render();
+  }
+
+  /* ---------- floating add button ---------- */
+  function updateFab() {
+    const on = canWrite && !addVisible;
+    $("fab").hidden = !on;
+    document.body.classList.toggle("fab-on", on);
+  }
+
+  /* ---------- copy, backup and restore ---------- */
+  function listText() {
+    const lines = ["Meus zerados: " + games.filter((g) => g.done).length + " de " + games.length];
+    const block = (title, arr, extra) => {
+      if (!arr.length) return;
+      lines.push("", title);
+      arr.slice().sort(az).forEach((g) => {
+        let s = "- " + g.name + (g.platform ? " (" + g.platform + ")" : "");
+        if (extra) s += extra(g);
+        lines.push(s);
+      });
+    };
+    block("Jogando agora", games.filter((g) => !g.done && g.playing));
+    block("Na fila", games.filter((g) => !g.done && !g.playing));
+    block("Zerados", games.filter((g) => g.done), (g) => (g.doneAt ? " · " + fmt(g.doneAt) : "") + (g.rating ? " · nota " + g.rating + "/5" : ""));
+    return lines.join("\n");
+  }
+
+  function anchorSave(blob, name) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = name; a.hidden = true;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    return "saved";
+  }
+  function saveFile(name, text) {
+    if (window.claude) {
+      if (!dlNS) return Promise.reject({ code: "unavailable" });
+      return dlNS.save({ filename: name, data: text }).then(() => "saved");
+    }
+    let file = null;
+    try { file = new File([text], name, { type: "application/json" }); } catch (e) {}
+    if (file && navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+      return navigator.share({ files: [file], title: name }).then(() => "shared", (e) => (e && e.name === "AbortError" ? "cancel" : anchorSave(file, name)));
+    }
+    return Promise.resolve(anchorSave(file || new Blob([text], { type: "application/json" }), name));
+  }
+  function exportBackup() {
+    if (!games.length) return;
+    const name = "meus-zerados-" + ymd(Date.now()) + ".json";
+    const text = JSON.stringify({ app: "meus-zerados", version: 1, exportedAt: new Date().toISOString(), games: games.map(docOf) }, null, 2);
+    saveFile(name, text)
+      .then((r) => { if (r !== "cancel") toast("Backup pronto."); })
+      .catch((e) => { if (!(e && e.code === "declined")) toast("Não consegui gerar o backup aqui."); });
+  }
+  function importBackup(text) {
+    if (!ready()) return;
+    let data = null;
+    try { data = JSON.parse(text); } catch (e) {}
+    const arr = Array.isArray(data) ? data : (data && Array.isArray(data.games) ? data.games : null);
+    if (!arr) { toast("Esse arquivo não parece um backup do Meus Zerados."); return; }
+    const existing = games.concat(inflight), toAdd = [], base = Date.now();
+    let skipped = 0;
+    arr.slice(0, 1000).forEach((raw, i) => {
+      const g = normalize("x", raw);
+      g.name = cleanName(g.name);
+      if (!g.name) return;
+      g.platform = canonPlat(g.platform);
+      if (findDup(g.name, g.platform, existing)) { skipped++; return; }
+      const doc = docOf(g);
+      if (!doc.createdAt) doc.createdAt = base - i;
+      toAdd.push(doc);
+      existing.push(doc);
+    });
+    if (!toAdd.length) { toast(skipped ? "Todos os jogos do backup já estavam na lista." : "O backup está vazio."); return; }
+    let msg = toAdd.length === 1 ? "1 jogo importado" : toAdd.length + " jogos importados";
+    if (skipped) msg += " (" + skipped + (skipped === 1 ? " já estava na lista)" : " já estavam na lista)");
+    toast(msg + ".");
+    createGames(toAdd).catch(onErr);
+  }
+
+  /* ---------- events ---------- */
+  $("add-form").addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    if (!ready()) return;
+    const name = cleanName($("name").value);
+    if (!name) return;
+    const plat = canonPlat($("plat").value);
+    const dup = findDup(name, plat, games.concat(inflight));
+    if (dup) {
+      toast("“" + name + "” já está na lista.");
+      if (dup.id) revealGame(dup.id);
+      return;
+    }
+    const status = currentStatus();
+    $("name").value = "";
+    $("plat").value = "";
+    $("name").focus();
+    if (hiddenByFilter(status)) toast("Adicionado em " + (status === "done" ? "Zerados" : "Faltam") + ". Mude o filtro para ver.");
+    createGames([buildGame(name, plat, status, Date.now())]).catch(onErr);
+  });
+
+  $("tabs").addEventListener("click", (ev) => {
+    const b = ev.target.closest ? ev.target.closest(".tab") : null;
+    if (!b) return;
+    ui.filter = b.getAttribute("data-f");
+    saveUi();
+    render();
+  });
+  $("q").addEventListener("input", function () { query = this.value; renderList(); });
+  $("q").addEventListener("keydown", function (ev) { if (ev.key === "Escape" && this.value) { this.value = ""; query = ""; renderList(); } });
+  $("fplat").addEventListener("change", function () { ui.plat = this.value; saveUi(); renderList(); });
+  $("sort").addEventListener("change", function () { ui.sort = this.value; saveUi(); renderList(); });
+
+  $("copy").addEventListener("click", () => {
+    const text = listText(), box = $("copy-box");
+    const ok = () => { box.hidden = true; toast("Lista copiada."); };
+    const fail = () => { box.value = text; box.hidden = false; box.focus(); box.select(); toast("Selecione o texto abaixo e copie."); };
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(text).then(ok, fail); return; }
+    } catch (e) {}
+    fail();
+  });
+  $("export").addEventListener("click", exportBackup);
+  $("import").addEventListener("click", () => { if (ready()) $("import-file").click(); });
+  $("import-file").addEventListener("change", function () {
+    const f = this.files && this.files[0];
+    this.value = "";
+    if (!f) return;
+    f.text().then(importBackup, () => toast("Não consegui ler esse arquivo."));
+  });
+
+  if ("IntersectionObserver" in window) {
+    new IntersectionObserver((entries) => {
+      addVisible = entries[entries.length - 1].isIntersecting;
+      updateFab();
+    }).observe($("add-panel"));
+  }
+  $("fab").addEventListener("click", () => {
+    const quick = reduceMotion();
+    $("add-panel").scrollIntoView({ block: "start", behavior: quick ? "auto" : "smooth" });
+    setTimeout(() => $("name").focus({ preventScroll: true }), quick ? 0 : 350);
+  });
+
+  window.addEventListener("storage", (e) => {
+    if (localMode && e.key === LS_DATA) {
+      games = lsLoad().map((x) => normalize((x && x.id) || newId(), x));
+      render();
+    }
+  });
+
+  /* ---------- offline app (installable) ---------- */
+  const isStandalone = () => (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true;
+  const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  function installDismissed() {
+    try { const t = Number(localStorage.getItem(LS_INSTALL)); return !!t && Date.now() - t < 30 * 864e5; } catch (e) { return false; }
+  }
+  function showInstall() {
+    if (!IS_PWA || isStandalone() || installDismissed()) return;
+    if (installEvt) {
+      $("install-text").textContent = "Instale o app para abrir direto da tela inicial, mesmo sem internet.";
+      $("install-go").hidden = false;
+      $("install").hidden = false;
+    } else if (isIOS()) {
+      $("install-text").textContent = "Para instalar: toque em Compartilhar e depois em Adicionar à Tela de Início.";
+      $("install-go").hidden = true;
+      $("install").hidden = false;
+    }
+  }
+  function setupPwa() {
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+    window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installEvt = e; showInstall(); });
+    window.addEventListener("appinstalled", () => { installEvt = null; $("install").hidden = true; toast("App instalado."); });
+    $("install-go").addEventListener("click", () => {
+      const ev = installEvt;
+      if (!ev) return;
+      installEvt = null;
+      $("install").hidden = true;
+      try { ev.prompt(); } catch (e) {}
+    });
+    $("install-x").addEventListener("click", () => {
+      $("install").hidden = true;
+      try { localStorage.setItem(LS_INSTALL, String(Date.now())); } catch (e) {}
+    });
+    showInstall();
+    if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("sw.js").then((reg) => {
+          reg.addEventListener("updatefound", () => {
+            const nw = reg.installing;
+            if (!nw) return;
+            nw.addEventListener("statechange", () => {
+              if (nw.state === "installed" && navigator.serviceWorker.controller) toast("Nova versão do app pronta.", "Atualizar", () => location.reload());
+            });
+          });
+        }).catch(() => {});
+      });
+    }
+  }
+
+  /* ---------- boot ---------- */
+  function startLocal() {
+    localMode = true;
+    loaded = true;
+    games = lsLoad().map((x) => normalize((x && x.id) || newId(), x));
+    if (!lsWorks()) setNote("Este navegador não deixa salvar a lista. Use Baixar backup para não perder nada.");
+    else setNote(IS_PWA ? "Seus jogos ficam salvos neste aparelho e funcionam sem internet. Baixe um backup de vez em quando." : "Salvando só neste navegador.");
+    render();
+  }
+
+  async function boot() {
+    loadUi();
+    $("sort").value = ui.sort;
+    if (IS_PWA) setupPwa();
+    render();
+    const use = (n) => Promise.resolve().then(() => window.claude.use(n)).catch(() => null);
+    if (window.claude && window.claude.use) use("downloads").then((ns) => { dlNS = ns; });
+    let db = null, user = null;
+    if (window.claude && window.claude.use) { db = await use("db"); user = await use("user"); }
+    if (!db) { startLocal(); return; }
+    backend = db;
+    try { if (user) { const w = await user.can("data.write"); if (w === false) canWrite = false; } } catch (e) {}
+    const readOnlyNote = "Você pode ver a lista, mas só quem criou consegue editar.";
+    if (!canWrite) setNote(readOnlyNote);
+    render();
+    const timer = setTimeout(() => {
+      loaded = true;
+      setNote("Ainda tentando carregar a lista. Ela pode estar desatualizada.");
+      render();
+    }, 10000);
+    db.collection("games").onSnapshot((snap) => {
+      const next = snap.docs.map((d) => normalize(d.id, d.data()));
+      const changed = sigOf(next) !== sigOf(games);
+      const wasLoaded = loaded;
+      if (changed) games = next;
+      if (!snap.metadata.fromCache || snap.size > 0) loaded = true;
+      if (!snap.metadata.fromCache) { clearTimeout(timer); setNote(canWrite ? "" : readOnlyNote); }
+      if (changed || loaded !== wasLoaded) render();
+    }, (err) => {
+      clearTimeout(timer);
+      loaded = true;
+      setNote(err && err.code === "revoked" ? "Sem acesso à lista agora." : "Não consegui carregar a lista.");
+      render();
+    });
+  }
+  boot();
+})();
+</script>
+</body>
+</html>
